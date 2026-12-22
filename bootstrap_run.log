@@ -1,0 +1,268 @@
+
+  ___  ____  ____  ____  ____ (R)
+ /__    /   ____/   /   ____/
+___/   /   /___/   /   /___/   15.1   Copyright 1985-2017 StataCorp LLC
+  Statistics/Data Analysis            StataCorp
+                                      4905 Lakeway Drive
+     Special Edition                  College Station, Texas 77845 USA
+                                      800-STATA-PC        http://www.stata.com
+                                      979-696-4600        stata@stata.com
+                                      979-696-4601 (fax)
+
+Stata license:
+       Serial number:  [REDACTED]
+         Licensed to:  [REDACTED]
+                       
+
+Notes:
+      1.  Stata is running in batch mode.
+      2.  Unicode is supported; see help unicode_advice.
+      3.  Maximum number of variables is set to 5000; see help set_maxvar.
+
+. do "replication_audit/bootstrap_two_stage.do" 
+
+. * bootstrap 验证：修正口径下第二阶段标准误是否仍被低估
+. * 关键：bootstrap 内不能用 xtset，改用 absorb() 直接指定固定效应变量
+. * Data directory: LIUQY_DATA env var wins, else ./data
+. * Usage 1: LIUQY_DATA=/path/to/data stata-se -b script.do
+. * Usage 2: put the data files in ./data and run as is
+. * Note: Stata reads shell env vars via `local x : env VAR`. If neither
+. *       is available, cd fails and the script stops -- it will not
+. *       silently run against the wrong directory.
+. version 15
+
+. local datadir : env LIUQY_DATA
+
+. if "`datadir'" == "" local datadir "./data"
+
+. cd "`datadir'"
+$LIUQY_DATA
+
+. global ctrl_vars  "ownership firmsize firmage capex_labor lnPatent_before85 "
+
+. global ctrl_vars1 "perGDP_growth lnCityPatent85 lnHtechfirm lnHzone"
+
+. 
+. capture program drop twostage
+
+. program define twostage, rclass
+  1.   version 15
+  2.   args fv
+  3.   * 第一阶段（不依赖 xtset）
+.   reghdfe `fv' DID_buyall_own $ctrl_vars $ctrl_vars1, absorb(firm_id indyear)
+>  vce(cluster firm_id)
+  4.   predict double _hat, xb
+  5.   gen byte _ins = !missing(`fv')
+  6.   * 第二阶段：修正口径
+.   reghdfe tfp_acf _hat $ctrl_vars $ctrl_vars1 if _ins==1, absorb(firm_id indy
+> ear) vce(cluster firm_id)
+  7.   return scalar b = _b[_hat]
+  8.   drop _hat _ins
+  9. end
+
+. 
+. foreach fv in RD_expense RD_labor {
+  2.   use 数据, clear
+  3. 
+.   * 解析值：修正口径
+.   reghdfe `fv' DID_buyall_own $ctrl_vars $ctrl_vars1, absorb(firm_id indyear)
+>  vce(cluster firm_id)
+  4.   local N1 = e(N)
+  5.   predict double hat, xb
+  6.   gen byte ins = !missing(`fv')
+  7.   reghdfe tfp_acf hat $ctrl_vars $ctrl_vars1 if ins==1, absorb(firm_id ind
+> year) vce(cluster firm_id)
+  8.   local b_an = _b[hat]
+  9.   local se_an = _se[hat]
+ 10.   local N_in = e(N)
+ 11. 
+.   display "=== SPEC `fv' ==="
+ 12.   display "  N_first=" `N1' " N_insample=" `N_in'
+ 13.   display "  analytic  b=" %9.4f `b_an' " se=" %9.4f `se_an'
+ 14. 
+.   set seed 20261216
+ 15.   quietly bootstrap b=r(b), reps(200) cluster(firm_id) : twostage `fv'
+ 16.   local reps = e(N_reps)
+ 17.   * bootstrap 把结果存为 _bs_b
+.   matrix Bb = e(b)
+ 18.   local b_boot = Bb[1,1]
+ 19.   matrix Vb = e(V)
+ 20.   local se_boot = sqrt(Vb[1,1])
+ 21. 
+.   display "  bootstrap b=" %9.4f `b_boot' " se=" %9.4f `se_boot' " reps=" `re
+> ps'
+ 22.   local ratio = `se_boot'/`se_an'
+ 23.   display "  se_ratio boot/analytic=" %6.3f `ratio'
+ 24.   display "  BOOTSTAT `fv' analytic_se=" %9.4f `se_an' " bootstrap_se=" %9
+> .4f `se_boot' ///
+>           " ratio=" %6.3f `ratio' " reps=" `reps' " N_clust=" e(N_clust) " N_
+> misreps=" e(N_misreps)
+ 25. }
+(dropped 46 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     18,358
+Absorbing 2 HDFE groups                           F(  10,   2350) =      23.26
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.8581
+                                                  Adj R-squared   =     0.8327
+                                                  Within R-sq.    =     0.0479
+Number of clusters (firm_id) =      2,351         Root MSE        =     0.6008
+
+                            (Std. Err. adjusted for 2,351 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .1116933    .037975     2.94   0.003     .0372254    .1861613
+   ownership |  -.0754782   .0707194    -1.07   0.286    -.2141571    .0632007
+    firmsize |  -.4685201   .0370037   -12.66   0.000    -.5410835   -.3959567
+     firmage |  -.4495472   .1712159    -2.63   0.009     -.785297   -.1137973
+ capex_labor |   .0148369   .0136462     1.09   0.277     -.011923    .0415967
+lnPatent_~85 |   .0754146   .0165441     4.56   0.000      .042972    .1078572
+perGDP_gro~h |  -.0695805    .050544    -1.38   0.169    -.1686959    .0295349
+lnCityPat~85 |   .0902872    .047273     1.91   0.056    -.0024138    .1829883
+ lnHtechfirm |   .0061824   .0119054     0.52   0.604    -.0171637    .0295286
+     lnHzone |   .0079958    .083601     0.10   0.924    -.1559435    .1719352
+       _cons |   6.412013   .7072667     9.07   0.000     5.025081    7.798945
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2351        2351           0    *|
+     indyear |       424           1         423     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+(dropped 46 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     18,358
+Absorbing 2 HDFE groups                           F(  10,   2350) =       6.53
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.6421
+                                                  Adj R-squared   =     0.5781
+                                                  Within R-sq.    =     0.0157
+Number of clusters (firm_id) =      2,351         Root MSE        =     0.5992
+
+                            (Std. Err. adjusted for 2,351 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+     tfp_acf |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+         hat |   .2742126   .2644916     1.04   0.300    -.2444486    .7928738
+   ownership |  -.0879502   .0568933    -1.55   0.122    -.1995166    .0236161
+    firmsize |  -.0147061   .1278372    -0.12   0.908    -.2653916    .2359794
+     firmage |   .1649448   .1835194     0.90   0.369     -.194932    .5248216
+ capex_labor |   .0530975   .0107704     4.93   0.000     .0319769    .0742181
+lnPatent_~85 |  -.0573792    .024143    -2.38   0.018    -.1047231   -.0100354
+perGDP_gro~h |   .0361111   .0587715     0.61   0.539    -.0791384    .1513605
+lnCityPat~85 |  -.1096247   .0463584    -2.36   0.018    -.2005324    -.018717
+ lnHtechfirm |   .0000633    .010813     0.01   0.995    -.0211407    .0212673
+     lnHzone |   .0642142   .0634749     1.01   0.312    -.0602585    .1886869
+       _cons |   6.002128   1.839177     3.26   0.001      2.39555    9.608706
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2351        2351           0    *|
+     indyear |       424           1         423     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+=== SPEC RD_expense ===
+  N_first=18358 N_insample=18358
+  analytic  b=   0.2742 se=   0.2645
+  bootstrap b=   0.2742 se=   0.3069 reps=200
+  se_ratio boot/analytic= 1.160
+  BOOTSTAT RD_expense analytic_se=   0.2645 bootstrap_se=   0.3069 ratio= 1.160
+>  reps=200 N_clust=2351 N_misreps=0
+(dropped 84 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     12,162
+Absorbing 2 HDFE groups                           F(  10,   2240) =       2.62
+Statistics robust to heteroskedasticity           Prob > F        =     0.0036
+                                                  R-squared       =     0.8990
+                                                  Adj R-squared   =     0.8732
+                                                  Within R-sq.    =     0.0078
+Number of clusters (firm_id) =      2,241         Root MSE        =     3.7203
+
+                            (Std. Err. adjusted for 2,241 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+    RD_labor |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .5420952   .2603436     2.08   0.037     .0315553    1.052635
+   ownership |  -.2712056    .356853    -0.76   0.447    -.9710027    .4285915
+    firmsize |   .9341585   .3978141     2.35   0.019     .1540357    1.714281
+     firmage |   2.231785   2.060263     1.08   0.279    -1.808439    6.272009
+ capex_labor |   .2289991   .1515411     1.51   0.131    -.0681765    .5261747
+lnPatent_~85 |   .1602365   .1244304     1.29   0.198    -.0837744    .4042473
+perGDP_gro~h |  -1.139444   .6015346    -1.89   0.058    -2.319067    .0401799
+lnCityPat~85 |    .268691    .368147     0.73   0.466     -.453254    .9906359
+ lnHtechfirm |  -.1136386   .0966814    -1.18   0.240    -.3032331    .0759558
+     lnHzone |    .562909   1.137778     0.49   0.621      -1.6683    2.794118
+       _cons |   3.976118   7.434824     0.53   0.593    -10.60375    18.55598
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2241        2241           0    *|
+     indyear |       229           1         228     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+(dropped 84 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     12,162
+Absorbing 2 HDFE groups                           F(  10,   2240) =       6.89
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.7027
+                                                  Adj R-squared   =     0.6266
+                                                  Within R-sq.    =     0.0191
+Number of clusters (firm_id) =      2,241         Root MSE        =     0.5270
+
+                            (Std. Err. adjusted for 2,241 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+     tfp_acf |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+         hat |    .036567     .06825     0.54   0.592    -.0972729    .1704069
+   ownership |  -.1637453   .0664761    -2.46   0.014    -.2941066   -.0333841
+    firmsize |  -.2489345    .076488    -3.25   0.001    -.3989293   -.0989397
+     firmage |  -.5170416   .2806428    -1.84   0.066    -1.067389    .0333056
+ capex_labor |   .0572126   .0207158     2.76   0.006     .0165884    .0978368
+lnPatent_~85 |  -.0537875   .0202556    -2.66   0.008    -.0935091   -.0140658
+perGDP_gro~h |   .0487168   .1156185     0.42   0.674    -.1780139    .2754474
+lnCityPat~85 |  -.0401077   .0468169    -0.86   0.392    -.1319167    .0517013
+ lnHtechfirm |   .0044613    .015286     0.29   0.770    -.0255149    .0344375
+     lnHzone |   .1327956     .10696     1.24   0.215    -.0769555    .3425467
+       _cons |   8.586775   .9243681     9.29   0.000     6.774068    10.39948
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2241        2241           0    *|
+     indyear |       229           1         228     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+=== SPEC RD_labor ===
+  N_first=12162 N_insample=12162
+  analytic  b=   0.0366 se=   0.0683
+  bootstrap b=   0.0366 se=   0.2767 reps=200
+  se_ratio boot/analytic= 4.054
+  BOOTSTAT RD_labor analytic_se=   0.0683 bootstrap_se=   0.2767 ratio= 4.054 r
+> eps=200 N_clust=2241 N_misreps=0
+
+. display "DONE_BOOT"
+DONE_BOOT
+
+. 
+end of do-file

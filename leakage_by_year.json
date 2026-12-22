@@ -1,0 +1,326 @@
+[
+ {
+  "med": "RD_expense",
+  "year": 2004,
+  "tot": 507,
+  "ins": 0,
+  "leak": 507,
+  "lt": 26,
+  "pct": 100.0
+ },
+ {
+  "med": "RD_expense",
+  "year": 2005,
+  "tot": 574,
+  "ins": 0,
+  "leak": 574,
+  "lt": 49,
+  "pct": 100.0
+ },
+ {
+  "med": "RD_expense",
+  "year": 2006,
+  "tot": 600,
+  "ins": 155,
+  "leak": 445,
+  "lt": 37,
+  "pct": 74.17
+ },
+ {
+  "med": "RD_expense",
+  "year": 2007,
+  "tot": 610,
+  "ins": 204,
+  "leak": 406,
+  "lt": 51,
+  "pct": 66.56
+ },
+ {
+  "med": "RD_expense",
+  "year": 2008,
+  "tot": 672,
+  "ins": 271,
+  "leak": 401,
+  "lt": 78,
+  "pct": 59.67
+ },
+ {
+  "med": "RD_expense",
+  "year": 2009,
+  "tot": 748,
+  "ins": 397,
+  "leak": 351,
+  "lt": 74,
+  "pct": 46.93
+ },
+ {
+  "med": "RD_expense",
+  "year": 2010,
+  "tot": 778,
+  "ins": 600,
+  "leak": 178,
+  "lt": 38,
+  "pct": 22.88
+ },
+ {
+  "med": "RD_expense",
+  "year": 2011,
+  "tot": 986,
+  "ins": 831,
+  "leak": 155,
+  "lt": 42,
+  "pct": 15.72
+ },
+ {
+  "med": "RD_expense",
+  "year": 2012,
+  "tot": 1201,
+  "ins": 1139,
+  "leak": 62,
+  "lt": 11,
+  "pct": 5.16
+ },
+ {
+  "med": "RD_expense",
+  "year": 2013,
+  "tot": 1324,
+  "ins": 1261,
+  "leak": 63,
+  "lt": 10,
+  "pct": 4.76
+ },
+ {
+  "med": "RD_expense",
+  "year": 2014,
+  "tot": 1324,
+  "ins": 1265,
+  "leak": 59,
+  "lt": 12,
+  "pct": 4.46
+ },
+ {
+  "med": "RD_expense",
+  "year": 2015,
+  "tot": 1398,
+  "ins": 1347,
+  "leak": 51,
+  "lt": 9,
+  "pct": 3.65
+ },
+ {
+  "med": "RD_expense",
+  "year": 2016,
+  "tot": 1515,
+  "ins": 1475,
+  "leak": 40,
+  "lt": 7,
+  "pct": 2.64
+ },
+ {
+  "med": "RD_expense",
+  "year": 2017,
+  "tot": 1618,
+  "ins": 1584,
+  "leak": 34,
+  "lt": 6,
+  "pct": 2.1
+ },
+ {
+  "med": "RD_expense",
+  "year": 2018,
+  "tot": 1903,
+  "ins": 1873,
+  "leak": 30,
+  "lt": 9,
+  "pct": 1.58
+ },
+ {
+  "med": "RD_expense",
+  "year": 2019,
+  "tot": 1970,
+  "ins": 1945,
+  "leak": 25,
+  "lt": 4,
+  "pct": 1.27
+ },
+ {
+  "med": "RD_expense",
+  "year": 2020,
+  "tot": 2064,
+  "ins": 2043,
+  "leak": 21,
+  "lt": 3,
+  "pct": 1.02
+ },
+ {
+  "med": "RD_expense",
+  "year": 2021,
+  "tot": 2036,
+  "ins": 2014,
+  "leak": 22,
+  "lt": 7,
+  "pct": 1.08
+ },
+ {
+  "med": "RD_labor",
+  "year": 2004,
+  "tot": 507,
+  "ins": 0,
+  "leak": 507,
+  "lt": 26,
+  "pct": 100.0
+ },
+ {
+  "med": "RD_labor",
+  "year": 2005,
+  "tot": 574,
+  "ins": 0,
+  "leak": 574,
+  "lt": 49,
+  "pct": 100.0
+ },
+ {
+  "med": "RD_labor",
+  "year": 2006,
+  "tot": 600,
+  "ins": 0,
+  "leak": 600,
+  "lt": 73,
+  "pct": 100.0
+ },
+ {
+  "med": "RD_labor",
+  "year": 2007,
+  "tot": 610,
+  "ins": 16,
+  "leak": 594,
+  "lt": 101,
+  "pct": 97.38
+ },
+ {
+  "med": "RD_labor",
+  "year": 2008,
+  "tot": 672,
+  "ins": 25,
+  "leak": 647,
+  "lt": 145,
+  "pct": 96.28
+ },
+ {
+  "med": "RD_labor",
+  "year": 2009,
+  "tot": 748,
+  "ins": 26,
+  "leak": 722,
+  "lt": 210,
+  "pct": 96.52
+ },
+ {
+  "med": "RD_labor",
+  "year": 2010,
+  "tot": 778,
+  "ins": 45,
+  "leak": 733,
+  "lt": 257,
+  "pct": 94.22
+ },
+ {
+  "med": "RD_labor",
+  "year": 2011,
+  "tot": 986,
+  "ins": 13,
+  "leak": 973,
+  "lt": 414,
+  "pct": 98.68
+ },
+ {
+  "med": "RD_labor",
+  "year": 2012,
+  "tot": 1201,
+  "ins": 5,
+  "leak": 1196,
+  "lt": 600,
+  "pct": 99.58
+ },
+ {
+  "med": "RD_labor",
+  "year": 2013,
+  "tot": 1324,
+  "ins": 0,
+  "leak": 1324,
+  "lt": 722,
+  "pct": 100.0
+ },
+ {
+  "med": "RD_labor",
+  "year": 2014,
+  "tot": 1324,
+  "ins": 0,
+  "leak": 1324,
+  "lt": 768,
+  "pct": 100.0
+ },
+ {
+  "med": "RD_labor",
+  "year": 2015,
+  "tot": 1398,
+  "ins": 1308,
+  "leak": 90,
+  "lt": 28,
+  "pct": 6.44
+ },
+ {
+  "med": "RD_labor",
+  "year": 2016,
+  "tot": 1515,
+  "ins": 1448,
+  "leak": 67,
+  "lt": 23,
+  "pct": 4.42
+ },
+ {
+  "med": "RD_labor",
+  "year": 2017,
+  "tot": 1618,
+  "ins": 1553,
+  "leak": 65,
+  "lt": 27,
+  "pct": 4.02
+ },
+ {
+  "med": "RD_labor",
+  "year": 2018,
+  "tot": 1903,
+  "ins": 1856,
+  "leak": 47,
+  "lt": 20,
+  "pct": 2.47
+ },
+ {
+  "med": "RD_labor",
+  "year": 2019,
+  "tot": 1970,
+  "ins": 1929,
+  "leak": 41,
+  "lt": 14,
+  "pct": 2.08
+ },
+ {
+  "med": "RD_labor",
+  "year": 2020,
+  "tot": 2064,
+  "ins": 2027,
+  "leak": 37,
+  "lt": 15,
+  "pct": 1.79
+ },
+ {
+  "med": "RD_labor",
+  "year": 2021,
+  "tot": 2036,
+  "ins": 1995,
+  "leak": 41,
+  "lt": 21,
+  "pct": 2.01
+ }
+]

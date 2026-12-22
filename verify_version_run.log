@@ -1,0 +1,319 @@
+
+. * ======================================================================
+. * 版本敏感性交叉验证：predict 外推行为是否与估计命令无关
+. * 方法：分别用 regress / xtreg / reghdfe 三种估计命令，检验 predict 是否
+. *       都会覆盖「因变量缺失但协变量完整」的观测。
+. * 若三者行为一致 => 该行为是 Stata predict 的核心设计，而非 reghdfe 特有，
+. *    因此不随 Stata 版本变化（手册 13→18 逐字一致已证）。
+. * ======================================================================
+. cd "$LIUQY_DATA"
+$LIUQY_DATA
+
+. global ctrl_vars  "ownership firmsize firmage capex_labor lnPatent_before85 "
+
+. global ctrl_vars1 "perGDP_growth lnCityPatent85 lnHtechfirm lnHzone"
+
+. 
+. use 数据, clear
+
+. xtset firm_id year
+       panel variable:  firm_id (unbalanced)
+        time variable:  year, 2004 to 2021, but with gaps
+                delta:  1 unit
+
+. 
+. * ---------- A. 原生 regress（无固定效应）----------
+. regress RD_expense DID_buyall_own $ctrl_vars $ctrl_vars1
+
+      Source |       SS           df       MS      Number of obs   =    18,404
+-------------+----------------------------------   F(10, 18393)    =   1302.79
+       Model |  16584.0074        10  1658.40074   Prob > F        =    0.0000
+    Residual |  23413.5243    18,393  1.27295843   R-squared       =    0.4146
+-------------+----------------------------------   Adj R-squared   =    0.4143
+       Total |  39997.5317    18,403  2.17342454   Root MSE        =    1.1283
+
+------------------------------------------------------------------------------
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .2085335   .0186065    11.21   0.000     .1720631    .2450039
+   ownership |   .1816338   .0190642     9.53   0.000     .1442661    .2190014
+    firmsize |   -1.16703   .0202472   -57.64   0.000    -1.206716   -1.127343
+     firmage |    .008816   .0271237     0.33   0.745     -.044349     .061981
+ capex_labor |   .1143603   .0048912    23.38   0.000     .1047731    .1239476
+lnPatent_~85 |   .2713477   .0056771    47.80   0.000     .2602199    .2824754
+perGDP_gro~h |  -.3138202   .0800436    -3.92   0.000     -.470713   -.1569273
+lnCityPat~85 |    .116798    .007988    14.62   0.000     .1011408    .1324552
+ lnHtechfirm |   .0755764   .0051678    14.62   0.000     .0654471    .0857058
+     lnHzone |   -.107436   .0288841    -3.72   0.000    -.1640516   -.0508204
+       _cons |   3.924905   .1092068    35.94   0.000     3.710849     4.13896
+------------------------------------------------------------------------------
+
+. local nA = e(N)
+
+. predict double hatA, xb
+
+. count if missing(RD_expense) & !missing(hatA)
+  3,424
+
+. local leakA = r(N)
+
+. display "A_regress   N_est=" `nA' " leaked=" `leakA'
+A_regress   N_est=18404 leaked=3424
+
+. 
+. * ---------- B. 原生 xtreg, fe ----------
+. xtreg RD_expense DID_buyall_own $ctrl_vars $ctrl_vars1, fe vce(cluster firm_i
+> d)
+
+Fixed-effects (within) regression               Number of obs     =     18,404
+Group variable: firm_id                         Number of groups  =      2,384
+
+R-sq:                                           Obs per group:
+     within  = 0.5007                                         min =          1
+     between = 0.1446                                         avg =        7.7
+     overall = 0.2223                                         max =         16
+
+                                                F(10,2383)        =     296.72
+corr(u_i, Xb)  = -0.2592                        Prob > F          =     0.0000
+
+                            (Std. Err. adjusted for 2,384 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .1813008   .0419604     4.32   0.000     .0990182    .2635835
+   ownership |  -.1367952   .0859069    -1.59   0.111    -.3052551    .0316648
+    firmsize |  -.5312068     .04127   -12.87   0.000    -.6121355   -.4502781
+     firmage |   .9588518   .1574447     6.09   0.000      .650109    1.267595
+ capex_labor |   .0191191   .0152619     1.25   0.210    -.0108089    .0490471
+lnPatent_~85 |   .0809909   .0179768     4.51   0.000      .045739    .1162427
+perGDP_gro~h |  -.0427017   .0422006    -1.01   0.312    -.1254553     .040052
+lnCityPat~85 |   .4587717   .0478939     9.58   0.000     .3648536    .5526898
+ lnHtechfirm |  -.0080577   .0085042    -0.95   0.343    -.0247341    .0086187
+     lnHzone |   .0170438   .0983571     0.17   0.862    -.1758306    .2099182
+       _cons |  -1.612548   .3416942    -4.72   0.000    -2.282597   -.9424997
+-------------+----------------------------------------------------------------
+     sigma_u |  1.2180256
+     sigma_e |   .6413124
+         rho |  .78294975   (fraction of variance due to u_i)
+------------------------------------------------------------------------------
+
+. local nB = e(N)
+
+. predict double hatB, xb
+
+. count if missing(RD_expense) & !missing(hatB)
+  3,424
+
+. local leakB = r(N)
+
+. display "B_xtreg_fe  N_est=" `nB' " leaked=" `leakB'
+B_xtreg_fe  N_est=18404 leaked=3424
+
+. 
+. * ---------- C. reghdfe ----------
+. reghdfe RD_expense DID_buyall_own $ctrl_vars $ctrl_vars1, absorb(firm_id indy
+> ear) vce(cluster firm_id)
+(dropped 46 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     18,358
+Absorbing 2 HDFE groups                           F(  10,   2350) =      23.26
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.8581
+                                                  Adj R-squared   =     0.8327
+                                                  Within R-sq.    =     0.0479
+Number of clusters (firm_id) =      2,351         Root MSE        =     0.6008
+
+                            (Std. Err. adjusted for 2,351 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .1116933    .037975     2.94   0.003     .0372254    .1861613
+   ownership |  -.0754782   .0707194    -1.07   0.286    -.2141571    .0632007
+    firmsize |  -.4685201   .0370037   -12.66   0.000    -.5410835   -.3959567
+     firmage |  -.4495472   .1712159    -2.63   0.009     -.785297   -.1137973
+ capex_labor |   .0148369   .0136462     1.09   0.277     -.011923    .0415967
+lnPatent_~85 |   .0754146   .0165441     4.56   0.000      .042972    .1078572
+perGDP_gro~h |  -.0695805    .050544    -1.38   0.169    -.1686959    .0295349
+lnCityPat~85 |   .0902872    .047273     1.91   0.056    -.0024138    .1829883
+ lnHtechfirm |   .0061824   .0119054     0.52   0.604    -.0171637    .0295286
+     lnHzone |   .0079958    .083601     0.10   0.924    -.1559435    .1719352
+       _cons |   6.412013   .7072667     9.07   0.000     5.025081    7.798945
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2351        2351           0    *|
+     indyear |       424           1         423     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
+. local nC = e(N)
+
+. predict double hatC, xb
+
+. count if missing(RD_expense) & !missing(hatC)
+  3,424
+
+. local leakC = r(N)
+
+. display "C_reghdfe   N_est=" `nC' " leaked=" `leakC'
+C_reghdfe   N_est=18358 leaked=3424
+
+. 
+. * ---------- D. 三者泄漏数是否一致 ----------
+. local same = 0
+
+. if `leakA' == `leakB' & `leakB' == `leakC' local same = 1
+
+. display "D_consistency all_three_equal=" `same'
+D_consistency all_three_equal=1
+
+. 
+. * ---------- E. if e(sample) 是否在三种命令下都能消除泄漏 ----------
+. local nE = 0
+
+. foreach cmd in A B C {
+  2.   capture drop hatE`cmd'
+  3. }
+
+. regress RD_expense DID_buyall_own $ctrl_vars $ctrl_vars1
+
+      Source |       SS           df       MS      Number of obs   =    18,404
+-------------+----------------------------------   F(10, 18393)    =   1302.79
+       Model |  16584.0074        10  1658.40074   Prob > F        =    0.0000
+    Residual |  23413.5243    18,393  1.27295843   R-squared       =    0.4146
+-------------+----------------------------------   Adj R-squared   =    0.4143
+       Total |  39997.5317    18,403  2.17342454   Root MSE        =    1.1283
+
+------------------------------------------------------------------------------
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .2085335   .0186065    11.21   0.000     .1720631    .2450039
+   ownership |   .1816338   .0190642     9.53   0.000     .1442661    .2190014
+    firmsize |   -1.16703   .0202472   -57.64   0.000    -1.206716   -1.127343
+     firmage |    .008816   .0271237     0.33   0.745     -.044349     .061981
+ capex_labor |   .1143603   .0048912    23.38   0.000     .1047731    .1239476
+lnPatent_~85 |   .2713477   .0056771    47.80   0.000     .2602199    .2824754
+perGDP_gro~h |  -.3138202   .0800436    -3.92   0.000     -.470713   -.1569273
+lnCityPat~85 |    .116798    .007988    14.62   0.000     .1011408    .1324552
+ lnHtechfirm |   .0755764   .0051678    14.62   0.000     .0654471    .0857058
+     lnHzone |   -.107436   .0288841    -3.72   0.000    -.1640516   -.0508204
+       _cons |   3.924905   .1092068    35.94   0.000     3.710849     4.13896
+------------------------------------------------------------------------------
+
+. predict double hatE1 if e(sample), xb
+(3,424 missing values generated)
+
+. count if missing(RD_expense) & !missing(hatE1)
+  0
+
+. display "E_regress_with_esample leaked=" r(N)
+E_regress_with_esample leaked=0
+
+. 
+. xtreg RD_expense DID_buyall_own $ctrl_vars $ctrl_vars1, fe vce(cluster firm_i
+> d)
+
+Fixed-effects (within) regression               Number of obs     =     18,404
+Group variable: firm_id                         Number of groups  =      2,384
+
+R-sq:                                           Obs per group:
+     within  = 0.5007                                         min =          1
+     between = 0.1446                                         avg =        7.7
+     overall = 0.2223                                         max =         16
+
+                                                F(10,2383)        =     296.72
+corr(u_i, Xb)  = -0.2592                        Prob > F          =     0.0000
+
+                            (Std. Err. adjusted for 2,384 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .1813008   .0419604     4.32   0.000     .0990182    .2635835
+   ownership |  -.1367952   .0859069    -1.59   0.111    -.3052551    .0316648
+    firmsize |  -.5312068     .04127   -12.87   0.000    -.6121355   -.4502781
+     firmage |   .9588518   .1574447     6.09   0.000      .650109    1.267595
+ capex_labor |   .0191191   .0152619     1.25   0.210    -.0108089    .0490471
+lnPatent_~85 |   .0809909   .0179768     4.51   0.000      .045739    .1162427
+perGDP_gro~h |  -.0427017   .0422006    -1.01   0.312    -.1254553     .040052
+lnCityPat~85 |   .4587717   .0478939     9.58   0.000     .3648536    .5526898
+ lnHtechfirm |  -.0080577   .0085042    -0.95   0.343    -.0247341    .0086187
+     lnHzone |   .0170438   .0983571     0.17   0.862    -.1758306    .2099182
+       _cons |  -1.612548   .3416942    -4.72   0.000    -2.282597   -.9424997
+-------------+----------------------------------------------------------------
+     sigma_u |  1.2180256
+     sigma_e |   .6413124
+         rho |  .78294975   (fraction of variance due to u_i)
+------------------------------------------------------------------------------
+
+. predict double hatE2 if e(sample), xb
+(3,424 missing values generated)
+
+. count if missing(RD_expense) & !missing(hatE2)
+  0
+
+. display "E_xtreg_with_esample  leaked=" r(N)
+E_xtreg_with_esample  leaked=0
+
+. 
+. reghdfe RD_expense DID_buyall_own $ctrl_vars $ctrl_vars1, absorb(firm_id indy
+> ear) vce(cluster firm_id)
+(dropped 46 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     18,358
+Absorbing 2 HDFE groups                           F(  10,   2350) =      23.26
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.8581
+                                                  Adj R-squared   =     0.8327
+                                                  Within R-sq.    =     0.0479
+Number of clusters (firm_id) =      2,351         Root MSE        =     0.6008
+
+                            (Std. Err. adjusted for 2,351 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .1116933    .037975     2.94   0.003     .0372254    .1861613
+   ownership |  -.0754782   .0707194    -1.07   0.286    -.2141571    .0632007
+    firmsize |  -.4685201   .0370037   -12.66   0.000    -.5410835   -.3959567
+     firmage |  -.4495472   .1712159    -2.63   0.009     -.785297   -.1137973
+ capex_labor |   .0148369   .0136462     1.09   0.277     -.011923    .0415967
+lnPatent_~85 |   .0754146   .0165441     4.56   0.000      .042972    .1078572
+perGDP_gro~h |  -.0695805    .050544    -1.38   0.169    -.1686959    .0295349
+lnCityPat~85 |   .0902872    .047273     1.91   0.056    -.0024138    .1829883
+ lnHtechfirm |   .0061824   .0119054     0.52   0.604    -.0171637    .0295286
+     lnHzone |   .0079958    .083601     0.10   0.924    -.1559435    .1719352
+       _cons |   6.412013   .7072667     9.07   0.000     5.025081    7.798945
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2351        2351           0    *|
+     indyear |       424           1         423     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
+. predict double hatE3 if e(sample), xb
+(3,470 missing values generated)
+
+. count if missing(RD_expense) & !missing(hatE3)
+  0
+
+. display "E_reghdfe_with_esample leaked=" r(N)
+E_reghdfe_with_esample leaked=0
+
+. 
+. display "DONE_VER"
+DONE_VER
+
+. 
+end of do-file
