@@ -1,0 +1,373 @@
+
+. * ======================================================================
+. * 泄漏观测的年份分布与构成
+. * 目的：回答"泄漏是否集中在早期年份 / 是否随时间变化"
+. * 输出：每链每年 泄漏观测数 / 样本内观测数 / 泄漏占比
+. * ======================================================================
+. version 15
+
+. cd "/Users/zuoxsh/eblabs/liuqy/刘青+附件上传/数据"
+/Users/zuoxsh/eblabs/liuqy/刘青+附件上传/数据
+
+. global ctrl_vars  "ownership firmsize firmage capex_labor lnPatent_before85 "
+
+. global ctrl_vars1 "perGDP_growth lnCityPatent85 lnHtechfirm lnHzone"
+
+. 
+. foreach fv in RD_expense RD_labor {
+  2.   use 数据, clear
+  3.   xtset firm_id year
+  4.   reghdfe `fv' DID_buyall_own $ctrl_vars $ctrl_vars1, absorb(firm_id indye
+> ar) vce(cluster firm_id)
+  5.   local N1 = e(N)
+  6.   predict double hat, xb
+  7.   gen byte ins = !missing(`fv')
+  8. 
+.   * 按年份统计
+.   gen byte leak = (ins==0 & !missing(hat))
+  9.   tab year leak, row
+ 10.   * 汇总输出（逐行打印，便于解析）
+.   forvalues y = 2004/2021 {
+ 11.     quietly count if year==`y'
+ 12.     local nt = r(N)
+ 13.     quietly count if year==`y' & leak==1
+ 14.     local nl = r(N)
+ 15.     quietly count if year==`y' & ins==1
+ 16.     local ni = r(N)
+ 17.     quietly count if year==`y' & leak==1 & DID_buyall_own==1
+ 18.     local nlt = r(N)
+ 19.     local pct = 100*`nl'/`nt'
+ 20.     display "YEARSTAT `fv' `y' total=`nt' insample=`ni' leaked=`nl' leaked
+> _treated=`nlt' leak_pct=" %6.2f `pct'
+ 21.   }
+ 22. 
+.   * 泄漏观测的处理组占比 vs 样本内（按年份看是否稳定）
+.   quietly count if leak==1
+ 23.   local NL = r(N)
+ 24.   quietly count if leak==1 & DID_buyall_own==1
+ 25.   local NLT = r(N)
+ 26.   quietly count if ins==1
+ 27.   local NI = r(N)
+ 28.   quietly count if ins==1 & DID_buyall_own==1
+ 29.   local NIT = r(N)
+ 30.   local pt_l = 100*`NLT'/`NL'
+ 31.   local pt_i = 100*`NIT'/`NI'
+ 32.   display "POOLSTAT `fv' leak_n=`NL' leak_treated_pct=" %6.2f `pt_l' " ins
+> _n=`NI' ins_treated_pct=" %6.2f `pt_i'
+ 33. 
+.   * 早期 vs 晚期（2010 前/后）泄漏占比对比
+.   quietly count if year<=2010
+ 34.   local ne = r(N)
+ 35.   quietly count if year<=2010 & leak==1
+ 36.   local nel = r(N)
+ 37.   quietly count if year>2010
+ 38.   local nlate = r(N)
+ 39.   quietly count if year>2010 & leak==1
+ 40.   local nll = r(N)
+ 41.   local pe = 100*`nel'/`ne'
+ 42.   local pl = 100*`nll'/`nlate'
+ 43.   display "ERASTAT `fv' early_total=`ne' early_leaked=`nel' early_pct=" %6
+> .2f `pe' " late_total=`nlate' late_leaked=`nll' late_pct=" %6.2f `pl'
+ 44. }
+       panel variable:  firm_id (unbalanced)
+        time variable:  year, 2004 to 2021, but with gaps
+                delta:  1 unit
+(dropped 46 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     18,358
+Absorbing 2 HDFE groups                           F(  10,   2350) =      23.26
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.8581
+                                                  Adj R-squared   =     0.8327
+                                                  Within R-sq.    =     0.0479
+Number of clusters (firm_id) =      2,351         Root MSE        =     0.6008
+
+                            (Std. Err. adjusted for 2,351 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .1116933    .037975     2.94   0.003     .0372254    .1861613
+   ownership |  -.0754782   .0707194    -1.07   0.286    -.2141571    .0632007
+    firmsize |  -.4685201   .0370037   -12.66   0.000    -.5410835   -.3959567
+     firmage |  -.4495472   .1712159    -2.63   0.009     -.785297   -.1137973
+ capex_labor |   .0148369   .0136462     1.09   0.277     -.011923    .0415967
+lnPatent_~85 |   .0754146   .0165441     4.56   0.000      .042972    .1078572
+perGDP_gro~h |  -.0695805    .050544    -1.38   0.169    -.1686959    .0295349
+lnCityPat~85 |   .0902872    .047273     1.91   0.056    -.0024138    .1829883
+ lnHtechfirm |   .0061824   .0119054     0.52   0.604    -.0171637    .0295286
+     lnHzone |   .0079958    .083601     0.10   0.924    -.1559435    .1719352
+       _cons |   6.412013   .7072667     9.07   0.000     5.025081    7.798945
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2351        2351           0    *|
+     indyear |       424           1         423     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
++----------------+
+| Key            |
+|----------------|
+|   frequency    |
+| row percentage |
++----------------+
+
+           |         leak
+      year |         0          1 |     Total
+-----------+----------------------+----------
+      2004 |         0        507 |       507 
+           |      0.00     100.00 |    100.00 
+-----------+----------------------+----------
+      2005 |         0        574 |       574 
+           |      0.00     100.00 |    100.00 
+-----------+----------------------+----------
+      2006 |       155        445 |       600 
+           |     25.83      74.17 |    100.00 
+-----------+----------------------+----------
+      2007 |       204        406 |       610 
+           |     33.44      66.56 |    100.00 
+-----------+----------------------+----------
+      2008 |       271        401 |       672 
+           |     40.33      59.67 |    100.00 
+-----------+----------------------+----------
+      2009 |       397        351 |       748 
+           |     53.07      46.93 |    100.00 
+-----------+----------------------+----------
+      2010 |       600        178 |       778 
+           |     77.12      22.88 |    100.00 
+-----------+----------------------+----------
+      2011 |       831        155 |       986 
+           |     84.28      15.72 |    100.00 
+-----------+----------------------+----------
+      2012 |     1,139         62 |     1,201 
+           |     94.84       5.16 |    100.00 
+-----------+----------------------+----------
+      2013 |     1,261         63 |     1,324 
+           |     95.24       4.76 |    100.00 
+-----------+----------------------+----------
+      2014 |     1,265         59 |     1,324 
+           |     95.54       4.46 |    100.00 
+-----------+----------------------+----------
+      2015 |     1,347         51 |     1,398 
+           |     96.35       3.65 |    100.00 
+-----------+----------------------+----------
+      2016 |     1,475         40 |     1,515 
+           |     97.36       2.64 |    100.00 
+-----------+----------------------+----------
+      2017 |     1,584         34 |     1,618 
+           |     97.90       2.10 |    100.00 
+-----------+----------------------+----------
+      2018 |     1,873         30 |     1,903 
+           |     98.42       1.58 |    100.00 
+-----------+----------------------+----------
+      2019 |     1,945         25 |     1,970 
+           |     98.73       1.27 |    100.00 
+-----------+----------------------+----------
+      2020 |     2,043         21 |     2,064 
+           |     98.98       1.02 |    100.00 
+-----------+----------------------+----------
+      2021 |     2,014         22 |     2,036 
+           |     98.92       1.08 |    100.00 
+-----------+----------------------+----------
+     Total |    18,404      3,424 |    21,828 
+           |     84.31      15.69 |    100.00 
+
+YEARSTAT RD_expense 2004 total=507 insample=0 leaked=507 leaked_treated=26 leak
+> _pct=100.00
+YEARSTAT RD_expense 2005 total=574 insample=0 leaked=574 leaked_treated=49 leak
+> _pct=100.00
+YEARSTAT RD_expense 2006 total=600 insample=155 leaked=445 leaked_treated=37 le
+> ak_pct= 74.17
+YEARSTAT RD_expense 2007 total=610 insample=204 leaked=406 leaked_treated=51 le
+> ak_pct= 66.56
+YEARSTAT RD_expense 2008 total=672 insample=271 leaked=401 leaked_treated=78 le
+> ak_pct= 59.67
+YEARSTAT RD_expense 2009 total=748 insample=397 leaked=351 leaked_treated=74 le
+> ak_pct= 46.93
+YEARSTAT RD_expense 2010 total=778 insample=600 leaked=178 leaked_treated=38 le
+> ak_pct= 22.88
+YEARSTAT RD_expense 2011 total=986 insample=831 leaked=155 leaked_treated=42 le
+> ak_pct= 15.72
+YEARSTAT RD_expense 2012 total=1201 insample=1139 leaked=62 leaked_treated=11 l
+> eak_pct=  5.16
+YEARSTAT RD_expense 2013 total=1324 insample=1261 leaked=63 leaked_treated=10 l
+> eak_pct=  4.76
+YEARSTAT RD_expense 2014 total=1324 insample=1265 leaked=59 leaked_treated=12 l
+> eak_pct=  4.46
+YEARSTAT RD_expense 2015 total=1398 insample=1347 leaked=51 leaked_treated=9 le
+> ak_pct=  3.65
+YEARSTAT RD_expense 2016 total=1515 insample=1475 leaked=40 leaked_treated=7 le
+> ak_pct=  2.64
+YEARSTAT RD_expense 2017 total=1618 insample=1584 leaked=34 leaked_treated=6 le
+> ak_pct=  2.10
+YEARSTAT RD_expense 2018 total=1903 insample=1873 leaked=30 leaked_treated=9 le
+> ak_pct=  1.58
+YEARSTAT RD_expense 2019 total=1970 insample=1945 leaked=25 leaked_treated=4 le
+> ak_pct=  1.27
+YEARSTAT RD_expense 2020 total=2064 insample=2043 leaked=21 leaked_treated=3 le
+> ak_pct=  1.02
+YEARSTAT RD_expense 2021 total=2036 insample=2014 leaked=22 leaked_treated=7 le
+> ak_pct=  1.08
+POOLSTAT RD_expense leak_n=3424 leak_treated_pct= 13.81 ins_n=18404 ins_treated
+> _pct= 60.92
+ERASTAT RD_expense early_total=4489 early_leaked=2862 early_pct= 63.76 late_tot
+> al=17339 late_leaked=562 late_pct=  3.24
+       panel variable:  firm_id (unbalanced)
+        time variable:  year, 2004 to 2021, but with gaps
+                delta:  1 unit
+(dropped 84 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     12,162
+Absorbing 2 HDFE groups                           F(  10,   2240) =       2.62
+Statistics robust to heteroskedasticity           Prob > F        =     0.0036
+                                                  R-squared       =     0.8990
+                                                  Adj R-squared   =     0.8732
+                                                  Within R-sq.    =     0.0078
+Number of clusters (firm_id) =      2,241         Root MSE        =     3.7203
+
+                            (Std. Err. adjusted for 2,241 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+    RD_labor |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .5420952   .2603436     2.08   0.037     .0315553    1.052635
+   ownership |  -.2712056    .356853    -0.76   0.447    -.9710027    .4285915
+    firmsize |   .9341585   .3978141     2.35   0.019     .1540357    1.714281
+     firmage |   2.231785   2.060263     1.08   0.279    -1.808439    6.272009
+ capex_labor |   .2289991   .1515411     1.51   0.131    -.0681765    .5261747
+lnPatent_~85 |   .1602365   .1244304     1.29   0.198    -.0837744    .4042473
+perGDP_gro~h |  -1.139444   .6015346    -1.89   0.058    -2.319067    .0401799
+lnCityPat~85 |    .268691    .368147     0.73   0.466     -.453254    .9906359
+ lnHtechfirm |  -.1136386   .0966814    -1.18   0.240    -.3032331    .0759558
+     lnHzone |    .562909   1.137778     0.49   0.621      -1.6683    2.794118
+       _cons |   3.976118   7.434824     0.53   0.593    -10.60375    18.55598
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2241        2241           0    *|
+     indyear |       229           1         228     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+
++----------------+
+| Key            |
+|----------------|
+|   frequency    |
+| row percentage |
++----------------+
+
+           |         leak
+      year |         0          1 |     Total
+-----------+----------------------+----------
+      2004 |         0        507 |       507 
+           |      0.00     100.00 |    100.00 
+-----------+----------------------+----------
+      2005 |         0        574 |       574 
+           |      0.00     100.00 |    100.00 
+-----------+----------------------+----------
+      2006 |         0        600 |       600 
+           |      0.00     100.00 |    100.00 
+-----------+----------------------+----------
+      2007 |        16        594 |       610 
+           |      2.62      97.38 |    100.00 
+-----------+----------------------+----------
+      2008 |        25        647 |       672 
+           |      3.72      96.28 |    100.00 
+-----------+----------------------+----------
+      2009 |        26        722 |       748 
+           |      3.48      96.52 |    100.00 
+-----------+----------------------+----------
+      2010 |        45        733 |       778 
+           |      5.78      94.22 |    100.00 
+-----------+----------------------+----------
+      2011 |        13        973 |       986 
+           |      1.32      98.68 |    100.00 
+-----------+----------------------+----------
+      2012 |         5      1,196 |     1,201 
+           |      0.42      99.58 |    100.00 
+-----------+----------------------+----------
+      2013 |         0      1,324 |     1,324 
+           |      0.00     100.00 |    100.00 
+-----------+----------------------+----------
+      2014 |         0      1,324 |     1,324 
+           |      0.00     100.00 |    100.00 
+-----------+----------------------+----------
+      2015 |     1,308         90 |     1,398 
+           |     93.56       6.44 |    100.00 
+-----------+----------------------+----------
+      2016 |     1,448         67 |     1,515 
+           |     95.58       4.42 |    100.00 
+-----------+----------------------+----------
+      2017 |     1,553         65 |     1,618 
+           |     95.98       4.02 |    100.00 
+-----------+----------------------+----------
+      2018 |     1,856         47 |     1,903 
+           |     97.53       2.47 |    100.00 
+-----------+----------------------+----------
+      2019 |     1,929         41 |     1,970 
+           |     97.92       2.08 |    100.00 
+-----------+----------------------+----------
+      2020 |     2,027         37 |     2,064 
+           |     98.21       1.79 |    100.00 
+-----------+----------------------+----------
+      2021 |     1,995         41 |     2,036 
+           |     97.99       2.01 |    100.00 
+-----------+----------------------+----------
+     Total |    12,246      9,582 |    21,828 
+           |     56.10      43.90 |    100.00 
+
+YEARSTAT RD_labor 2004 total=507 insample=0 leaked=507 leaked_treated=26 leak_p
+> ct=100.00
+YEARSTAT RD_labor 2005 total=574 insample=0 leaked=574 leaked_treated=49 leak_p
+> ct=100.00
+YEARSTAT RD_labor 2006 total=600 insample=0 leaked=600 leaked_treated=73 leak_p
+> ct=100.00
+YEARSTAT RD_labor 2007 total=610 insample=16 leaked=594 leaked_treated=101 leak
+> _pct= 97.38
+YEARSTAT RD_labor 2008 total=672 insample=25 leaked=647 leaked_treated=145 leak
+> _pct= 96.28
+YEARSTAT RD_labor 2009 total=748 insample=26 leaked=722 leaked_treated=210 leak
+> _pct= 96.52
+YEARSTAT RD_labor 2010 total=778 insample=45 leaked=733 leaked_treated=257 leak
+> _pct= 94.22
+YEARSTAT RD_labor 2011 total=986 insample=13 leaked=973 leaked_treated=414 leak
+> _pct= 98.68
+YEARSTAT RD_labor 2012 total=1201 insample=5 leaked=1196 leaked_treated=600 lea
+> k_pct= 99.58
+YEARSTAT RD_labor 2013 total=1324 insample=0 leaked=1324 leaked_treated=722 lea
+> k_pct=100.00
+YEARSTAT RD_labor 2014 total=1324 insample=0 leaked=1324 leaked_treated=768 lea
+> k_pct=100.00
+YEARSTAT RD_labor 2015 total=1398 insample=1308 leaked=90 leaked_treated=28 lea
+> k_pct=  6.44
+YEARSTAT RD_labor 2016 total=1515 insample=1448 leaked=67 leaked_treated=23 lea
+> k_pct=  4.42
+YEARSTAT RD_labor 2017 total=1618 insample=1553 leaked=65 leaked_treated=27 lea
+> k_pct=  4.02
+YEARSTAT RD_labor 2018 total=1903 insample=1856 leaked=47 leaked_treated=20 lea
+> k_pct=  2.47
+YEARSTAT RD_labor 2019 total=1970 insample=1929 leaked=41 leaked_treated=14 lea
+> k_pct=  2.08
+YEARSTAT RD_labor 2020 total=2064 insample=2027 leaked=37 leaked_treated=15 lea
+> k_pct=  1.79
+YEARSTAT RD_labor 2021 total=2036 insample=1995 leaked=41 leaked_treated=21 lea
+> k_pct=  2.01
+POOLSTAT RD_labor leak_n=9582 leak_treated_pct= 36.66 ins_n=12246 ins_treated_p
+> ct= 66.73
+ERASTAT RD_labor early_total=4489 early_leaked=4377 early_pct= 97.51 late_total
+> =17339 late_leaked=5205 late_pct= 30.02
+
+. display "DONE_YEAR"
+DONE_YEAR
+
+. 
+end of do-file

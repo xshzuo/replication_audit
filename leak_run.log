@@ -1,0 +1,196 @@
+
+. cd "/Users/zuoxsh/eblabs/liuqy/刘青+附件上传/数据"
+/Users/zuoxsh/eblabs/liuqy/刘青+附件上传/数据
+
+. global ctrl_vars  "ownership firmsize firmage capex_labor lnPatent_before85 "
+
+. global ctrl_vars1 "perGDP_growth lnCityPatent85 lnHtechfirm lnHzone"
+
+. foreach fv in RD_expense RD_labor {
+  2.   use 数据, clear
+  3.   xtset firm_id year
+  4.   reghdfe `fv' DID_buyall_own $ctrl_vars $ctrl_vars1, a(firm_id indyear) v
+> ce(cluster firm_id)
+  5.   local N1 = e(N)
+  6.   predict double hat, xb
+  7.   gen byte ins = !missing(`fv')
+  8.   count if ins==0 & !missing(hat)
+  9.   local leak = r(N)
+ 10.   count
+ 11.   local Ntot = r(N)
+ 12.   local pct_tot = 100*`leak'/`Ntot'
+ 13.   local pct_first = 100*`leak'/`N1'
+ 14.   display "LEAKSTAT `fv' N_total=" `Ntot' " N_first=" `N1' " leaked=" `lea
+> k' " pct_of_total=" %6.2f `pct_tot' " pct_of_first=" %6.2f `pct_first'
+ 15.   * 泄漏观测是否系统性：比较泄漏组 vs 样本内组的处理状态与协变量
+.   reg DID_buyall_own ins $ctrl_vars $ctrl_vars1, vce(cluster firm_id)
+ 16.   display "  SELECTION: ins_coef=" %9.4f _b[ins] " se=" %9.4f _se[ins]
+ 17.   summarize DID_buyall_own if ins==1
+ 18.   display "  mean_treat_insample=" %6.4f r(mean)
+ 19.   summarize DID_buyall_own if ins==0
+ 20.   display "  mean_treat_leaked=" %6.4f r(mean)
+ 21. }
+       panel variable:  firm_id (unbalanced)
+        time variable:  year, 2004 to 2021, but with gaps
+                delta:  1 unit
+(dropped 46 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     18,358
+Absorbing 2 HDFE groups                           F(  10,   2350) =      23.26
+Statistics robust to heteroskedasticity           Prob > F        =     0.0000
+                                                  R-squared       =     0.8581
+                                                  Adj R-squared   =     0.8327
+                                                  Within R-sq.    =     0.0479
+Number of clusters (firm_id) =      2,351         Root MSE        =     0.6008
+
+                            (Std. Err. adjusted for 2,351 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+  RD_expense |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .1116933    .037975     2.94   0.003     .0372254    .1861613
+   ownership |  -.0754782   .0707194    -1.07   0.286    -.2141571    .0632007
+    firmsize |  -.4685201   .0370037   -12.66   0.000    -.5410835   -.3959567
+     firmage |  -.4495472   .1712159    -2.63   0.009     -.785297   -.1137973
+ capex_labor |   .0148369   .0136462     1.09   0.277     -.011923    .0415967
+lnPatent_~85 |   .0754146   .0165441     4.56   0.000      .042972    .1078572
+perGDP_gro~h |  -.0695805    .050544    -1.38   0.169    -.1686959    .0295349
+lnCityPat~85 |   .0902872    .047273     1.91   0.056    -.0024138    .1829883
+ lnHtechfirm |   .0061824   .0119054     0.52   0.604    -.0171637    .0295286
+     lnHzone |   .0079958    .083601     0.10   0.924    -.1559435    .1719352
+       _cons |   6.412013   .7072667     9.07   0.000     5.025081    7.798945
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2351        2351           0    *|
+     indyear |       424           1         423     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+  3,424
+  21,828
+LEAKSTAT RD_expense N_total=21828 N_first=18358 leaked=3424 pct_of_total= 15.69
+>  pct_of_first= 18.65
+
+Linear regression                               Number of obs     =     21,828
+                                                F(10, 2467)       =     321.45
+                                                Prob > F          =     0.0000
+                                                R-squared         =     0.2601
+                                                Root MSE          =     .42913
+
+                            (Std. Err. adjusted for 2,468 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+DID_buyall~n |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+         ins |   .1701007   .0171902     9.90   0.000     .1363921    .2038094
+   ownership |  -.0774975   .0175402    -4.42   0.000    -.1118926   -.0431025
+    firmsize |  -.0456242    .015241    -2.99   0.003    -.0755105   -.0157378
+     firmage |  -.0071503    .022227    -0.32   0.748    -.0507358    .0364352
+ capex_labor |   .0062875   .0030335     2.07   0.038     .0003391     .012236
+lnPatent_~85 |   .0958043   .0045893    20.88   0.000     .0868051    .1048036
+perGDP_gro~h |  -.0428476   .0246848    -1.74   0.083    -.0912526    .0055575
+lnCityPat~85 |   .0247743   .0070835     3.50   0.000     .0108842    .0386645
+ lnHtechfirm |   .0081954   .0034978     2.34   0.019     .0013366    .0150543
+     lnHzone |  -.0247797    .026094    -0.95   0.342    -.0759482    .0263887
+       _cons |  -.0975659   .0792248    -1.23   0.218    -.2529199    .0577881
+------------------------------------------------------------------------------
+  SELECTION: ins_coef=   0.1701 se=   0.0172
+
+    Variable |        Obs        Mean    Std. Dev.       Min        Max
+-------------+---------------------------------------------------------
+DID_buyall~n |     18,404    .6092154    .4879395          0          1
+  mean_treat_insample=0.6092
+
+    Variable |        Obs        Mean    Std. Dev.       Min        Max
+-------------+---------------------------------------------------------
+DID_buyall~n |      3,424    .1381425    .3450999          0          1
+  mean_treat_leaked=0.1381
+       panel variable:  firm_id (unbalanced)
+        time variable:  year, 2004 to 2021, but with gaps
+                delta:  1 unit
+(dropped 84 singleton observations)
+(MWFE estimator converged in 51 iterations)
+
+HDFE Linear regression                            Number of obs   =     12,162
+Absorbing 2 HDFE groups                           F(  10,   2240) =       2.62
+Statistics robust to heteroskedasticity           Prob > F        =     0.0036
+                                                  R-squared       =     0.8990
+                                                  Adj R-squared   =     0.8732
+                                                  Within R-sq.    =     0.0078
+Number of clusters (firm_id) =      2,241         Root MSE        =     3.7203
+
+                            (Std. Err. adjusted for 2,241 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+    RD_labor |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+DID_buyall~n |   .5420952   .2603436     2.08   0.037     .0315553    1.052635
+   ownership |  -.2712056    .356853    -0.76   0.447    -.9710027    .4285915
+    firmsize |   .9341585   .3978141     2.35   0.019     .1540357    1.714281
+     firmage |   2.231785   2.060263     1.08   0.279    -1.808439    6.272009
+ capex_labor |   .2289991   .1515411     1.51   0.131    -.0681765    .5261747
+lnPatent_~85 |   .1602365   .1244304     1.29   0.198    -.0837744    .4042473
+perGDP_gro~h |  -1.139444   .6015346    -1.89   0.058    -2.319067    .0401799
+lnCityPat~85 |    .268691    .368147     0.73   0.466     -.453254    .9906359
+ lnHtechfirm |  -.1136386   .0966814    -1.18   0.240    -.3032331    .0759558
+     lnHzone |    .562909   1.137778     0.49   0.621      -1.6683    2.794118
+       _cons |   3.976118   7.434824     0.53   0.593    -10.60375    18.55598
+------------------------------------------------------------------------------
+
+Absorbed degrees of freedom:
+-----------------------------------------------------+
+ Absorbed FE | Categories  - Redundant  = Num. Coefs |
+-------------+---------------------------------------|
+     firm_id |      2241        2241           0    *|
+     indyear |       229           1         228     |
+-----------------------------------------------------+
+* = FE nested within cluster; treated as redundant for DoF computation
+  9,582
+  21,828
+LEAKSTAT RD_labor N_total=21828 N_first=12162 leaked=9582 pct_of_total= 43.90 p
+> ct_of_first= 78.79
+
+Linear regression                               Number of obs     =     21,828
+                                                F(10, 2467)       =     260.39
+                                                Prob > F          =     0.0000
+                                                R-squared         =     0.2524
+                                                Root MSE          =     .43136
+
+                            (Std. Err. adjusted for 2,468 clusters in firm_id)
+------------------------------------------------------------------------------
+             |               Robust
+DID_buyall~n |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+         ins |   .0902506   .0167911     5.37   0.000     .0573244    .1231767
+   ownership |  -.0861732   .0174128    -4.95   0.000    -.1203183    -.052028
+    firmsize |  -.0509307   .0153514    -3.32   0.001    -.0810337   -.0208277
+     firmage |   .0036545   .0224496     0.16   0.871    -.0403674    .0476764
+ capex_labor |   .0055499   .0031372     1.77   0.077    -.0006019    .0117017
+lnPatent_~85 |    .101575   .0045178    22.48   0.000     .0927159    .1104341
+perGDP_gro~h |  -.0564271    .024525    -2.30   0.021     -.104519   -.0083353
+lnCityPat~85 |   .0386427   .0069236     5.58   0.000      .025066    .0522193
+ lnHtechfirm |   -.005863   .0042813    -1.37   0.171    -.0142583    .0025322
+     lnHzone |  -.0346724   .0262776    -1.32   0.187    -.0862008    .0168561
+       _cons |  -.1471988   .0788601    -1.87   0.062    -.3018377      .00744
+------------------------------------------------------------------------------
+  SELECTION: ins_coef=   0.0903 se=   0.0168
+
+    Variable |        Obs        Mean    Std. Dev.       Min        Max
+-------------+---------------------------------------------------------
+DID_buyall~n |     12,246    .6673199    .4711923          0          1
+  mean_treat_insample=0.6673
+
+    Variable |        Obs        Mean    Std. Dev.       Min        Max
+-------------+---------------------------------------------------------
+DID_buyall~n |      9,582    .3666249     .481908          0          1
+  mean_treat_leaked=0.3666
+
+. display "DONE_LEAK2"
+DONE_LEAK2
+
+. 
+end of do-file
